@@ -16,7 +16,7 @@ jobs:
     # anyone can comment on a public issue: only the listed accounts on issue #1 start the copy, the comment text is never used
     if: >-
       github.event_name != 'issue_comment' ||
-      (github.event.issue.number == 1 && contains(fromJSON('["pgasko2-pixel"]'), github.event.comment.user.login))
+      (github.event.issue.number == 1 && contains(fromJSON('["gaborgasko-code","pgasko2-pixel"]'), github.event.comment.user.login))
     concurrency:
       group: goromboly
     runs-on: ubuntu-latest
