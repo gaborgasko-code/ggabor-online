@@ -1,17 +1,24 @@
 # Copies the encrypted page from github.com/gaborgasko-code/goromboly into /goromboly/ of this site.
+# It starts at once when the owner or the invited uploader comments on issue #1 ("Publish goromboly"), and also on a timer.
 # People who may upload there have no access to this repository. To stop it: Actions > Update goromboly > Disable workflow.
 name: Update goromboly
 on:
+  issue_comment:
+    types: [created]
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
   pages: write
-concurrency:
-  group: goromboly
 jobs:
   copy:
+    # anyone can comment on a public issue: only the listed accounts on issue #1 start the copy, the comment text is never used
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.number == 1 && contains(fromJSON('["pgasko2-pixel"]'), github.event.comment.user.login))
+    concurrency:
+      group: goromboly
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -27,6 +34,7 @@ jobs:
       - uses: actions/checkout@v7
         if: steps.look.outputs.new
         with:
+          ref: main
           sparse-checkout: |
             .github
             goromboly
