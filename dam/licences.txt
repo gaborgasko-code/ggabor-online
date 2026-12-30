@@ -1,6 +1,7 @@
-DAM - Driving Around Miskolc: third-party notices
+DAM - Driving Around Miskolc, Budapest and Madrid: third-party notices
 
 Map data (c) OpenStreetMap contributors, available under the Open Database Licence (ODbL): https://www.openstreetmap.org/copyright
+Elevation: Mapzen / Tilezen terrain tiles (SRTM, EU-DEM) via AWS Open Data.
 
 ==== Babylon.js (@babylonjs/core, @babylonjs/materials) ====
 # Apache License 2.0 (Apache)
