@@ -40,21 +40,22 @@ body{background:#dfd9cf;color:#211f1c;font:16px/1.45 Figtree,"Segoe UI",system-u
 </form></main>
 <script>
 (() => {
-const SALT = 'p7UnFOnYyiZrMBXf4njQWQ==', ITER = +'1000000', INDEX = 'e8008198034e4808', $ = s => document.querySelector(s), msg = $('#msg'), go = $('#go'), pw = $('#pw'), KEEP = 'goromboly-key';
+const SALT = 'Z+6DAc9WfPYjlNrSobUeRA==', ITER = +'1000000', INDEX = '31a2ed90ad4909f9', $ = s => document.querySelector(s), msg = $('#msg'), go = $('#go'), pw = $('#pw'), KEEP = 'goromboly-key';
 if(!window.isSecureContext && location.protocol === 'http:'){ location.protocol = 'https:'; return; }
 const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), to64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
 // capital letters, spaces and accents do not matter, so a phone keyboard cannot get in the way
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f\s]/g, '').toLowerCase();
 const importKey = raw => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
 const derive = async s => crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un64(SALT), iterations: ITER }, await crypto.subtle.importKey('raw', new TextEncoder().encode(plain(s)), 'PBKDF2', false, ['deriveBits']), 256);
-async function load(id, on){ const r = await fetch('v/' + id + '.bin'); if(!r.ok) throw Error('file ' + r.status); if(!r.body) return new Uint8Array(await r.arrayBuffer());
+async function load(id, on){ let r; for(let i = 1; !r; i++) try { r = await fetch('v/' + id + '.bin'); } catch(e){ if(i > 3) throw e; await new Promise(q => setTimeout(q, 600 * i)); } if(!r.ok) throw Error('file ' + r.status); if(!r.body) return new Uint8Array(await r.arrayBuffer());
   const rd = r.body.getReader(), parts = []; let n = 0; for(;;){ const { done, value } = await rd.read(); if(done) break; parts.push(value); n += value.length; on?.(value.length); } const o = new Uint8Array(n); let k = 0; for(const p of parts){ o.set(p, k); k += p.length; } return o; }
 async function open(key, bytes, gz){ const d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, key, bytes.subarray(12)); return gz ? new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : new Uint8Array(d); }
 let index;
 async function enter(raw){
   index ||= await load(INDEX); const key = await importKey(raw); let txt; try { txt = await open(key, index, true); } catch { return false; }
   const m = JSON.parse(new TextDecoder().decode(txt)), urls = new Map(); try { sessionStorage.setItem(KEEP, to64(raw)); } catch {}
-  const get = async (p, on) => { const f = m.files[p]; if(!f) throw Error('missing ' + p); return open(key, await load(f.id, on && (n => on(n * f.size / f.enc))), f.gz); };
+  const whole = new Map(), get = async (p, on) => { const q = m.packs?.[p]; if(q){ if(!whole.has(q[0])) whole.set(q[0], get(q[0])); return (await whole.get(q[0])).subarray(q[1], q[1] + q[2]); }      // small pictures travel in packs, see vault.mjs
+    const f = m.files[p]; if(!f) throw Error('missing ' + p); return open(key, await load(f.id, on && (n => on(n * f.size / f.enc))), f.gz); };
   const url = p => { if(!urls.has(p)) urls.set(p, get(p).then(b => URL.createObjectURL(new Blob([b], { type: p.endsWith('jpg') ? 'image/jpeg' : 'image/webp' })))); return urls.get(p); };
   window.VAULT = { get, url }; const js = await get('app.js');
   document.title = m.title; $('#gs').textContent = m.css; document.body.innerHTML = m.body;
