@@ -1,0 +1,47 @@
+# Copies the encrypted page from github.com/gaborgasko-code/goromboly into /goromboly/ of this site.
+# People who may upload there have no access to this repository. To stop it: Actions > Update goromboly > Disable workflow.
+name: Update goromboly
+on:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: goromboly
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SRC: gaborgasko-code/goromboly
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Look for a new upload
+        id: look
+        run: |
+          pick='[.tree[]|select(.path=="index.html" or .path=="v")|.path+" "+.sha]|sort|join(",")'
+          new=$(gh api "repos/$SRC/git/trees/main" --jq "$pick"); old=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/main%3Agoromboly" --jq "$pick")
+          if [ -z "$new" ]; then echo "nothing uploaded yet"; elif [ "$new" = "$old" ]; then echo "already up to date"; else echo "new upload found"; echo "new=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v7
+        if: steps.look.outputs.new
+        with:
+          sparse-checkout: |
+            .github
+            goromboly
+      - name: Check the upload and copy it
+        id: copy
+        if: steps.look.outputs.new
+        run: |
+          git clone -q --depth 1 "https://github.com/$SRC.git" "$RUNNER_TEMP/src"
+          if bash .github/goromboly-sync.sh "$RUNNER_TEMP/src" goromboly; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "The upload was refused, the live page stays as it was. The reason is in the log." | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - name: Publish
+        if: steps.copy.outputs.ok
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A goromboly
+          other=$(git diff --cached --name-only | grep -v '^goromboly/' || true); [ -z "$other" ] || { echo "::error::other files would change"; exit 1; }
+          git commit -q -m "Update the private page at /goromboly/"; git push -q
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
